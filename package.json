@@ -8,7 +8,11 @@
     "dev:css": "npx @tailwindcss/cli -i public/css/input.css -o public/css/output.css --watch",
     "css:build": "npx @tailwindcss/cli -i public/css/input.css -o public/css/output.css --minify",
     "openapi": "node generate-openapi.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run -c vitest.integration.config.js",
+    "test:e2e": "node scripts/e2e/checkout-e2e.js",
+    "postman": "node generate-openapi.js && node scripts/generate-postman.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -23,6 +27,7 @@
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.2.2",
+    "playwright": "^1.67.0-alpha-2026-12-17",
     "supertest": "^7.2.2",
     "tailwindcss": "^4.2.2",
     "vitest": "^2.1.9"

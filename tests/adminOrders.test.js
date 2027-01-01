@@ -10,7 +10,8 @@ describe('Admin Orders API', () => {
     // Create an order: register user -> add to cart -> place order
     const { token } = await registerUser();
     const prodRes = await request(app).get('/api/products');
-    const productId = prodRes.body.data.products[0].id;
+    const inStock = prodRes.body.data.products.find(p => p.stock > 0);
+    const productId = inStock.id;
 
     await request(app)
       .post('/api/cart')

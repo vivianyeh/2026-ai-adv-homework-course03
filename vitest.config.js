@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     globals: true,
+    include: ['tests/*.test.js'], // 不含 tests/integration（使用獨立設定 vitest.integration.config.js）
     fileParallelism: false,
     sequence: {
       files: [

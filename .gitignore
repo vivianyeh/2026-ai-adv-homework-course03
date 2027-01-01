@@ -32,6 +32,15 @@ npm-debug.log*
 # Test coverage
 coverage/
 
+# E2E / Playwright test artifacts (videos, screenshots, traces, reports, temp data)
+test-results/
+playwright-report/
+*.trace
+*.webm
+docs/e2e/screenshots/
+docs/e2e/debug/
+docs/e2e/*.png
+
 # Temp files
 *.tmp
 *.swp

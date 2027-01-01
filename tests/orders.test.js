@@ -12,7 +12,8 @@ describe('Orders API', () => {
 
     // Get a product id
     const prodRes = await request(app).get('/api/products');
-    productId = prodRes.body.data.products[0].id;
+    const inStock = prodRes.body.data.products.find(p => p.stock > 0);
+    productId = inStock.id;
 
     // Add product to cart
     await request(app)

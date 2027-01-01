@@ -1,4 +1,3 @@
-
 const {
   calculateShipping,
   sumCartSubtotal,
@@ -18,7 +17,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(FEES.HOME_BASE_FEE);
     });
 
-    it('未指定配送方式時，預設使用宅配', () => {
+    it('未指定 method 時預設為宅配', () => {
       const result = calculateShipping({ subtotal: 500 });
       expect(result.method).toBe('home');
       expect(result.shippingFee).toBe(120);
@@ -34,7 +33,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(FEES.CVS_FEE);
     });
 
-    it('超商取貨費用不屬於基本運費，不適用滿額免運', () => {
+    it('超商取貨的 60 元非基本運費，不適用滿額免運', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.CVS,
         subtotal: 1500,
@@ -45,7 +44,7 @@ describe('Shipping 模組（單元測試）', () => {
   });
 
   describe('滿額免基本運費（門檻 1,500 元）', () => {
-    it('商品小計 1,499 元：未達免運門檻，宅配仍收取 120 元運費', () => {
+    it('商品小計 1,499 元：未達門檻，宅配仍需 120 元運費', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.HOME,
         subtotal: 1499,
@@ -54,7 +53,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(120);
     });
 
-    it('商品小計 1,500 元：達到免運門檻，宅配免收基本運費', () => {
+    it('商品小計 1,500 元：達門檻，宅配免基本運費', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.HOME,
         subtotal: 1500,
@@ -65,7 +64,7 @@ describe('Shipping 模組（單元測試）', () => {
     });
   });
 
-  describe('配送附加費', () => {
+  describe('附加費', () => {
     it('偏遠地區加收 200 元', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.HOME,
@@ -86,7 +85,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(120 + 250);
     });
 
-    it('同時符合多項附加費條件：偏遠地區 + 當日急件，共加收 450 元', () => {
+    it('多項附加費同時成立：偏遠 + 急件加收 450 元', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.HOME,
         subtotal: 500,
@@ -98,7 +97,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(120 + 200 + 250);
     });
 
-    it('滿額免運與附加費同時成立：商品小計 1,500 元，偏遠地區 + 當日急件，僅收取 450 元附加費', () => {
+    it('滿額免運與附加費同時成立：小計 1,500 元 + 偏遠 + 急件，僅收附加費 450 元', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.HOME,
         subtotal: 1500,
@@ -110,7 +109,7 @@ describe('Shipping 模組（單元測試）', () => {
       expect(result.shippingFee).toBe(200 + 250);
     });
 
-    it('附加費不受滿額免運影響：超商取貨 + 偏遠地區 + 當日急件', () => {
+    it('附加費不受滿額免運影響（超商取貨 + 偏遠 + 急件）', () => {
       const result = calculateShipping({
         method: SHIPPING_METHODS.CVS,
         subtotal: 2000,
@@ -121,29 +120,19 @@ describe('Shipping 模組（單元測試）', () => {
     });
   });
 
-  describe('輸入資料驗證', () => {
-    it('使用不合法的配送方式時，應拋出錯誤', () => {
-      expect(() => calculateShipping({
-        method: 'drone',
-        subtotal: 100,
-      })).toThrow();
+  describe('輸入驗證', () => {
+    it('不合法的配送方式應拋錯', () => {
+      expect(() => calculateShipping({ method: 'drone', subtotal: 100 })).toThrow();
     });
 
-    it('商品小計不是非負整數時，應拋出錯誤', () => {
-      expect(() => calculateShipping({
-        method: 'home',
-        subtotal: -1,
-      })).toThrow();
-
-      expect(() => calculateShipping({
-        method: 'home',
-        subtotal: 'abc',
-      })).toThrow();
+    it('小計非非負整數應拋錯', () => {
+      expect(() => calculateShipping({ method: 'home', subtotal: -1 })).toThrow();
+      expect(() => calculateShipping({ method: 'home', subtotal: 'abc' })).toThrow();
     });
   });
 
-  describe('sumCartSubtotal（購物車商品小計計算）', () => {
-    it('正確計算商品小計：Σ（商品單價 × 購買數量）', () => {
+  describe('sumCartSubtotal', () => {
+    it('計算商品小計 Σ(單價 × 數量)', () => {
       const items = [
         { product_price: 980, quantity: 1 },
         { product_price: 580, quantity: 2 },
@@ -151,27 +140,25 @@ describe('Shipping 模組（單元測試）', () => {
       expect(sumCartSubtotal(items)).toBe(980 + 580 * 2);
     });
 
-    it('購物車為空陣列時，商品小計應為 0', () => {
+    it('空陣列小計為 0', () => {
       expect(sumCartSubtotal([])).toBe(0);
     });
   });
 });
 
 // ---------------------------------------------------------------------------
-// API 整合測試：驗證建立訂單時回傳的運費及訂單總額是否正確
+// API 整合測試：驗證建立訂單時回传的運費與訂單總額正確
 // ---------------------------------------------------------------------------
 const { app, request, registerUser } = require('./setup');
 
-describe('Orders API — 配送費用整合測試', () => {
+describe('Orders API — 運費整合', () => {
   let productIdA;
   let productIdB;
 
   beforeAll(async () => {
     const prodRes = await request(app).get('/api/products?limit=100');
     const products = prodRes.body.data.products;
-
-    // 取得價格最低的兩項商品
-    // 種子資料：580 + 750 = 1,330，未達 1,500 元免運門檻
+    // 取兩個最低價商品（種子資料：580 + 750 = 1,330，未達 1,500 免運門檻）
     const sorted = [...products].sort((a, b) => a.price - b.price);
     productIdA = sorted[0].id;
     productIdB = sorted[1].id;
@@ -179,17 +166,14 @@ describe('Orders API — 配送費用整合測試', () => {
 
   async function createOrderWithCart(body) {
     const { token } = await registerUser();
-
     await request(app)
       .post('/api/cart')
       .set('Authorization', `Bearer ${token}`)
       .send({ productId: productIdA, quantity: 1 });
-
     await request(app)
       .post('/api/cart')
       .set('Authorization', `Bearer ${token}`)
       .send({ productId: productIdB, quantity: 1 });
-
     return request(app)
       .post('/api/orders')
       .set('Authorization', `Bearer ${token}`)
@@ -201,58 +185,37 @@ describe('Orders API — 配送費用整合測試', () => {
       });
   }
 
-  it('預設使用宅配：商品小計未達免運門檻，總額 = 商品小計 + 120 元運費', async () => {
+  it('預設宅配：總額 = 小計 + 120，未滿額時收基本運費', async () => {
     const res = await createOrderWithCart({});
-
     expect(res.status).toBe(201);
     expect(res.body.data).toHaveProperty('shipping_fee', 120);
     expect(res.body.data).toHaveProperty('shipping_method', 'home');
   });
 
-  it('選擇超商取貨：運費為 60 元', async () => {
-    const res = await createOrderWithCart({
-      shippingMethod: 'cvs',
-    });
-
+  it('超商取貨：運費為 60 元', async () => {
+    const res = await createOrderWithCart({ shippingMethod: 'cvs' });
     expect(res.status).toBe(201);
     expect(res.body.data.shipping_fee).toBe(60);
     expect(res.body.data.shipping_method).toBe('cvs');
   });
 
-  it('使用不合法的配送方式時，應回傳 HTTP 400', async () => {
-    const res = await createOrderWithCart({
-      shippingMethod: 'drone',
-    });
-
+  it('不合法的配送方式回 400', async () => {
+    const res = await createOrderWithCart({ shippingMethod: 'drone' });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('VALIDATION_ERROR');
   });
 
-  it('偏遠地區 + 當日急件：宅配運費 = 120 + 200 + 250 = 570 元', async () => {
-    const res = await createOrderWithCart({
-      isRemoteArea: true,
-      isExpress: true,
-    });
-
+  it('偏遠地區 + 當日急件：宅配運費 = 120 + 200 + 250 = 570', async () => {
+    const res = await createOrderWithCart({ isRemoteArea: true, isExpress: true });
     expect(res.status).toBe(201);
     expect(res.body.data.shipping_fee).toBe(570);
   });
 
-  it('訂單總額應等於商品小計 + 配送費用', async () => {
-    const res = await createOrderWithCart({
-      shippingMethod: 'cvs',
-      isRemoteArea: true,
-    });
-
+  it('總額恆等於商品小計 + 運費', async () => {
+    const res = await createOrderWithCart({ shippingMethod: 'cvs', isRemoteArea: true });
     expect(res.status).toBe(201);
-
     const { total_amount, shipping_fee, items } = res.body.data;
-
-    const subtotal = items.reduce(
-      (sum, i) => sum + i.product_price * i.quantity,
-      0
-    );
-
+    const subtotal = items.reduce((sum, i) => sum + i.product_price * i.quantity, 0);
     expect(shipping_fee).toBe(60 + 200);
     expect(total_amount).toBe(subtotal + shipping_fee);
   });
