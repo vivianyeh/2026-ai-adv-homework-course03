@@ -7,13 +7,37 @@ createApp({
     const loading = ref(true);
     const submitting = ref(false);
     const cartItems = ref([]);
-    const form = ref({ recipientName: '', recipientEmail: '', recipientAddress: '' });
+    const form = ref({ recipientName: '', recipientEmail: '', recipientAddress: '', shippingMethod: 'home', isRemoteArea: false, isExpress: false });
     const errors = ref({});
+
+    // 運費規則（與 src/utils/shipping.js 保持一致；實際金額以伺服器計算為準）
+    const FEES = { HOME_BASE_FEE: 120, CVS_FEE: 60, FREE_SHIPPING_THRESHOLD: 1500, REMOTE_SURCHARGE: 200, EXPRESS_SURCHARGE: 250 };
 
     const cartTotal = computed(function () {
       return cartItems.value.reduce(function (sum, item) {
         return sum + item.product.price * item.quantity;
       }, 0);
+    });
+
+    // 宅配基本運費（小計滿 1,500 免運）— 供配送卡片即時顯示
+    const homeFee = computed(function () {
+      return cartTotal.value >= FEES.FREE_SHIPPING_THRESHOLD ? 0 : FEES.HOME_BASE_FEE;
+    });
+
+    const shippingFee = computed(function () {
+      let fee;
+      if (form.value.shippingMethod === 'cvs') {
+        fee = FEES.CVS_FEE;
+      } else {
+        fee = homeFee.value;
+      }
+      if (form.value.isRemoteArea) fee += FEES.REMOTE_SURCHARGE;
+      if (form.value.isExpress) fee += FEES.EXPRESS_SURCHARGE;
+      return fee;
+    });
+
+    const grandTotal = computed(function () {
+      return cartTotal.value + shippingFee.value;
     });
 
     function validate() {
@@ -60,6 +84,6 @@ createApp({
       loading.value = false;
     });
 
-    return { loading, submitting, cartItems, form, errors, cartTotal, submitOrder };
+    return { loading, submitting, cartItems, form, errors, cartTotal, homeFee, shippingFee, grandTotal, submitOrder };
   }
 }).mount('#app');

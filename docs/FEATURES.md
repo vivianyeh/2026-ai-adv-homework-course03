@@ -8,6 +8,7 @@
 | 商品瀏覽 | ✅ 完成 | 公開商品列表與詳情 |
 | 購物車管理 | ✅ 完成 | 雙模式認證（JWT / Session ID） |
 | 訂單管理 | ✅ 完成 | 建立、查詢、模擬付款 |
+| 運費計算 | ✅ 完成 | Shipping 模組：宅配/超商取貨、滿額免運、偏遠地區與急件附加費 |
 | 綠界金流串接 | ✅ 完成 | ECPay AIO 付款、QueryTradeInfo 查詢驗證 |
 | 後台商品管理 | ✅ 完成 | 商品 CRUD |
 | 後台訂單管理 | ✅ 完成 | 訂單查詢與狀態篩選 |
@@ -231,6 +232,9 @@
 | recipientName | string | 是 | 非空 |
 | recipientEmail | string | 是 | 符合 email 正則 |
 | recipientAddress | string | 是 | 非空 |
+| shippingMethod | string | 否 | `home`（宅配，預設）或 `cvs`（超商取貨），其他值 → 400 |
+| isRemoteArea | boolean | 否 | 偏遠地區附加費，預設 false |
+| isExpress | boolean | 否 | 當日急件附加費，預設 false |
 
 **業務邏輯**：
 1. 驗證收件人三個欄位皆存在
@@ -238,10 +242,11 @@
 3. 從 `cart_items JOIN products` 取得購物車品項（僅查 `user_id`，不含 session）
 4. 購物車為空 → 400 CART_EMPTY
 5. 逐品項檢查庫存，不足者收集名稱 → 400「以下商品庫存不足：名稱1, 名稱2」
-6. 計算 `totalAmount = Σ(price × quantity)`
-7. 生成 `orderNo = ORD-YYYYMMDD-{5碼UUID大寫}`
-8. **Transaction**：INSERT order → INSERT order_items（快照名稱+價格） → UPDATE stock → DELETE cart_items
-9. 回傳 201 + 訂單詳情
+6. 計算商品小計 `Σ(price × quantity)`，交由 **Shipping 模組**（`src/utils/shipping.js`）計算運費（規則見下節「運費計算」）
+7. `totalAmount = 商品小計 + 運費`
+8. 生成 `orderNo = ORD-YYYYMMDD-{5碼UUID大寫}`
+9. **Transaction**：INSERT order（含 shipping_fee / shipping_method）→ INSERT order_items（快照名稱+價格）→ UPDATE stock → DELETE cart_items
+10. 回傳 201 + 訂單詳情（含 shipping_fee / shipping_method）
 
 **錯誤情境**：
 
@@ -249,6 +254,7 @@
 |--------|--------|------|
 | 400 | VALIDATION_ERROR | 缺少收件人欄位 |
 | 400 | VALIDATION_ERROR | Email 格式不正確 |
+| 400 | VALIDATION_ERROR | shippingMethod 不合法（非 home / cvs） |
 | 400 | CART_EMPTY | 購物車為空 |
 | 400 | STOCK_INSUFFICIENT | 庫存不足（訊息中列出所有不足商品名稱） |
 
@@ -256,7 +262,7 @@
 
 **行為描述**：回傳當前使用者的所有訂單，依建立時間降序排列。無分頁。
 
-**回應欄位**：id, order_no, total_amount, status, created_at
+**回應欄位**：id, order_no, total_amount（含運費）, status, created_at
 
 ### GET /api/orders/:id — 訂單詳情
 
@@ -294,6 +300,52 @@
 | 400 | VALIDATION_ERROR | action 不是 success 或 fail |
 | 400 | INVALID_STATUS | 訂單狀態不是 pending |
 | 404 | NOT_FOUND | 訂單不存在或非本人所有 |
+
+---
+
+## 運費計算（Shipping 模組）
+
+> **模組位置**：`src/utils/shipping.js`。不依賴 Express / 資料庫，可獨立單元測試；訂單建立流程（`orderRoutes.js`）與前端結帳頁皆遵循同一套規則。
+
+### 配送條件及費用
+
+| 條件 | 費用 | 說明 |
+|------|------|------|
+| 宅配基本運費（`shippingMethod=home`） | 120 元 | 商品小計滿 1,500 元時免除 |
+| 超商取貨（`shippingMethod=cvs`） | 60 元 | 獨立費用（非「基本運費」），**不適用**滿額免基本運費 |
+| 滿額免基本運費 | — | 商品小計 ≥ 1,500 元時，宅配基本運費 = 0 |
+| 偏遠地區（`isRemoteArea=true`） | +200 元 | 附加費，任何配送方式皆適用，不受滿額免運影響 |
+| 當日急件（`isExpress=true`） | +250 元 | 附加費，任何配送方式皆適用，不受滿額免運影響 |
+
+**計算公式**：`shippingFee = baseFee + remoteSurcharge + expressSurcharge`
+- `baseFee`：宅配 120（小計 ≥ 1,500 則為 0）；超商取貨固定 60
+- `remoteSurcharge`：偏遠地區 200 或 0
+- `expressSurcharge`：當日急件 250 或 0
+
+### 情境範例（宅配）
+
+| 情境 | 小計 | 附加條件 | 運費 |
+|------|------|----------|------|
+| 未滿額 | 1,499 | 無 | 120 |
+| 滿額免運 | 1,500 | 無 | 0 |
+| 偏遠地區 | 500 | 偏遠 | 320 |
+| 當日急件 | 500 | 急件 | 370 |
+| 多項附加費 | 500 | 偏遠 + 急件 | 570 |
+| 滿額免運 + 附加費 | 1,500 | 偏遠 + 急件 | 450（僅附加費） |
+
+### 模組 API（src/utils/shipping.js）
+
+| 匯出 | 說明 |
+|------|------|
+| `SHIPPING_METHODS` | 配送方式列舉：`{ HOME: 'home', CVS: 'cvs' }` |
+| `FEES` | 費用規則常數（120 / 60 / 1500 / 200 / 250），集中管理 |
+| `calculateShipping({ method, subtotal, isRemote, isExpress })` | 回傳明細：`{ method, subtotal, baseFee, baseFeeWaived, remoteSurcharge, expressSurcharge, shippingFee }`；不合法輸入拋出 `ShippingError` |
+| `sumCartSubtotal(items)` | 計算商品小計 `Σ(product_price × quantity)` |
+| `ShippingError` | 模組自訂錯誤（`code = 'INVALID_SHIPPING_OPTIONS'`），路由層轉為 400 |
+
+### 測試
+
+單元測試位於 `tests/shipping.test.js`，涵蓋宅配基本運費、超商取貨、1,499 / 1,500 元門檻、偏遠地區、當日急件、多項附加費、滿額免運 + 附加費，以及建立訂單 API 的運費整合驗證。
 
 ---
 
@@ -485,3 +537,5 @@
 | 狀態碼 | 錯誤碼 | 情境 |
 |--------|--------|------|
 | 404 | NOT_FOUND | 訂單不存在 |
+
+> 注：訂單的 `total_amount` 欄位皆為「商品小計 + 運費」，含後台訂單在內所有回傳訂單總額的端點一致。

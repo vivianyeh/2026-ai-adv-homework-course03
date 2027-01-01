@@ -26,16 +26,10 @@
 
           <!-- Cart Items -->
           <div class="card overflow-hidden">
-            <div
-              v-for="item in items"
-              :key="item.id"
-              class="flex items-center gap-4 p-4 border-b border-line last:border-0"
-            >
-              <img
-                :src="item.product.image_url || 'https://images.unsplash.com/photo-1490750967868-88aa4f44baee?w=100'"
-                :alt="item.product.name"
-                class="w-16 h-16 rounded-[2px] object-cover flex-shrink-0 bg-stem-soft"
-              />
+            <div v-for="item in items" :key="item.id"
+              class="flex items-center gap-4 p-4 border-b border-line last:border-0">
+              <img :src="item.product.image_url || 'https://images.unsplash.com/photo-1490750967868-88aa4f44baee?w=100'"
+                :alt="item.product.name" class="w-16 h-16 rounded-[2px] object-cover flex-shrink-0 bg-stem-soft" />
               <div class="flex-1 min-w-0">
                 <h3 class="font-medium text-ink text-[14px] truncate">{{ item.product.name }}</h3>
                 <p class="text-sage text-[13px] mt-0.5">NT$ {{ item.product.price.toLocaleString() }}</p>
@@ -43,20 +37,22 @@
 
               <!-- Quantity Controls -->
               <div class="inline-flex items-center border border-line rounded-[2px] overflow-hidden bg-white">
-                <button @click="updateQuantity(item.id, item.quantity - 1)" :disabled="item.quantity <= 1" class="qty-btn !w-8 !h-8 text-sm" aria-label="減少">&minus;</button>
-                <span class="w-8 h-8 flex items-center justify-center text-[13px] border-x border-line">{{ item.quantity }}</span>
-                <button @click="updateQuantity(item.id, item.quantity + 1)" :disabled="item.quantity >= item.product.stock" class="qty-btn !w-8 !h-8 text-sm" aria-label="增加">+</button>
+                <button @click="updateQuantity(item.id, item.quantity - 1)" :disabled="item.quantity <= 1"
+                  class="qty-btn !w-8 !h-8 text-sm" aria-label="減少">&minus;</button>
+                <span class="w-8 h-8 flex items-center justify-center text-[13px] border-x border-line">{{ item.quantity
+                  }}</span>
+                <button @click="updateQuantity(item.id, item.quantity + 1)"
+                  :disabled="item.quantity >= item.product.stock" class="qty-btn !w-8 !h-8 text-sm"
+                  aria-label="增加">+</button>
               </div>
 
               <p class="text-ink font-medium text-[14px] w-20 text-right hidden sm:block">
                 NT$ {{ (item.product.price * item.quantity).toLocaleString() }}
               </p>
 
-              <button
-                @click="confirmDelete(item.id)"
+              <button @click="confirmDelete(item.id)"
                 class="text-text-muted hover:text-status-failed transition-colors text-lg leading-none ml-1"
-                aria-label="移除"
-              >
+                aria-label="移除">
                 &times;
               </button>
             </div>
@@ -73,7 +69,7 @@
             </div>
             <div class="flex justify-between">
               <span style="color:#A8BFA8;">運費</span>
-              <span>{{ total >= 500 ? '免運' : 'NT$ 150' }}</span>
+              <span>{{ total >= 1500 ? '免運' : 'NT$ 120' }}</span>
             </div>
           </div>
           <div class="border-t pt-4 flex justify-between items-center" style="border-color:#4A6B5A;">

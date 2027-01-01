@@ -21,7 +21,8 @@
 │   │   ├── sessionMiddleware.js    # 提取 X-Session-Id header → 設定 req.sessionId（訪客購物車用）
 │   │   └── errorHandler.js         # 全域錯誤處理：安全訊息對照表，500 一律回「伺服器內部錯誤」
 │   ├── utils/
-│   │   └── ecpay.js                # 綠界 ECPay 工具：CheckMacValue 簽章、URL 編碼、AIO 表單產生、QueryTradeInfo 查詢
+│   │   ├── ecpay.js                # 綠界 ECPay 工具：CheckMacValue 簽章、URL 編碼、AIO 表單產生、QueryTradeInfo 查詢
+│   │   └── shipping.js             # Shipping 模組：運費計算（宅配/超商取貨、滿額免運、偏遠地區、當日急件），純函式可獨立測試
 │   └── routes/
 │       ├── authRoutes.js           # 認證路由：註冊、登入、個人資料
 │       ├── productRoutes.js        # 公開商品路由：列表（分頁）、詳情
@@ -83,6 +84,7 @@
     ├── products.test.js            # 商品 API 測試
     ├── cart.test.js                # 購物車 API 測試
     ├── orders.test.js              # 訂單 API 測試
+    ├── shipping.test.js            # Shipping 模組單元測試 + 訂單 API 運費整合測試
     ├── adminProducts.test.js       # 後台商品 API 測試
     └── adminOrders.test.js         # 後台訂單 API 測試
 ```
@@ -148,7 +150,7 @@ server.js
 
 | 方法 | 路徑 | 認證 | 說明 | 檔案 |
 |------|------|------|------|------|
-| POST | `/api/orders` | JWT | 從購物車建立訂單 | orderRoutes.js |
+| POST | `/api/orders` | JWT | 從購物車建立訂單（含運費計算，見 src/utils/shipping.js） | orderRoutes.js |
 | GET | `/api/orders` | JWT | 自己的訂單列表 | orderRoutes.js |
 | GET | `/api/orders/:id` | JWT | 訂單詳情 | orderRoutes.js |
 | PATCH | `/api/orders/:id/pay` | JWT | 模擬付款（開發除錯用） | orderRoutes.js |

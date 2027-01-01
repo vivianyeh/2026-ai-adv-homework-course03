@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../database');
 const authMiddleware = require('../middleware/authMiddleware');
 const { queryTradeInfo, verifyCheckMacValue, ECPAY_CONFIG } = require('../utils/ecpay');
+const { calculateShipping, sumCartSubtotal, ShippingError } = require('../utils/shipping');
 
 const router = express.Router();
 
@@ -38,6 +39,19 @@ function generateOrderNo() {
  *                 format: email
  *               recipientAddress:
  *                 type: string
+ *               shippingMethod:
+ *                 type: string
+ *                 enum: [home, cvs]
+ *                 default: home
+ *                 description: 配送方式（home=宅配、cvs=超商取貨），預設宅配
+ *               isRemoteArea:
+ *                 type: boolean
+ *                 default: false
+ *                 description: 偏遠地區（加收 200 元）
+ *               isExpress:
+ *                 type: boolean
+ *                 default: false
+ *                 description: 當日急件（加收 250 元）
  *     responses:
  *       201:
  *         description: 訂單建立成功
@@ -55,6 +69,11 @@ function generateOrderNo() {
  *                       type: string
  *                     total_amount:
  *                       type: integer
+ *                       description: 訂單總額 = 商品小計 + 運費
+ *                     shipping_fee:
+ *                       type: integer
+ *                     shipping_method:
+ *                       type: string
  *                     status:
  *                       type: string
  *                     items:
@@ -76,10 +95,13 @@ function generateOrderNo() {
  *                 message:
  *                   type: string
  *       400:
- *         description: 購物車為空或庫存不足或收件資訊缺失
+ *         description: 購物車為空或庫存不足或收件資訊缺失或配送參數不合法
  */
 router.post('/', (req, res) => {
   const { recipientName, recipientEmail, recipientAddress } = req.body;
+  const shippingMethod = req.body.shippingMethod === undefined ? 'home' : req.body.shippingMethod;
+  const isRemoteArea = Boolean(req.body.isRemoteArea);
+  const isExpress = Boolean(req.body.isExpress);
   const userId = req.user.userId;
 
   if (!recipientName || !recipientEmail || !recipientAddress) {
@@ -127,10 +149,29 @@ router.post('/', (req, res) => {
     });
   }
 
-  // Calculate total
-  const totalAmount = cartItems.reduce(
-    (sum, item) => sum + item.product_price * item.quantity, 0
-  );
+  // Calculate shipping fee via Shipping module
+  let shipping;
+  try {
+    const subtotal = sumCartSubtotal(cartItems);
+    shipping = calculateShipping({
+      method: shippingMethod,
+      subtotal,
+      isRemote: isRemoteArea,
+      isExpress,
+    });
+  } catch (err) {
+    if (err instanceof ShippingError) {
+      return res.status(400).json({
+        data: null,
+        error: 'VALIDATION_ERROR',
+        message: err.message
+      });
+    }
+    throw err;
+  }
+
+  // Calculate total: 商品小計 + 運費
+  const totalAmount = shipping.subtotal + shipping.shippingFee;
 
   const orderId = uuidv4();
   const orderNo = generateOrderNo();
@@ -139,9 +180,9 @@ router.post('/', (req, res) => {
   // Transaction: create order, order items, deduct stock, clear cart
   const createOrder = db.transaction(() => {
     db.prepare(
-      `INSERT INTO orders (id, order_no, user_id, recipient_name, recipient_email, recipient_address, total_amount, merchant_trade_no)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(orderId, orderNo, userId, recipientName, recipientEmail, recipientAddress, totalAmount, merchantTradeNo);
+      `INSERT INTO orders (id, order_no, user_id, recipient_name, recipient_email, recipient_address, total_amount, shipping_fee, shipping_method, merchant_trade_no)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(orderId, orderNo, userId, recipientName, recipientEmail, recipientAddress, totalAmount, shipping.shippingFee, shipping.method, merchantTradeNo);
 
     const insertItem = db.prepare(
       `INSERT INTO order_items (id, order_id, product_id, product_name, product_price, quantity)
@@ -170,6 +211,8 @@ router.post('/', (req, res) => {
       id: order.id,
       order_no: order.order_no,
       total_amount: order.total_amount,
+      shipping_fee: order.shipping_fee,
+      shipping_method: order.shipping_method,
       status: order.status,
       items: orderItems,
       created_at: order.created_at

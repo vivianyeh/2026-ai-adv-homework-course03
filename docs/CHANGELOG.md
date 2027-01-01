@@ -5,6 +5,12 @@
 ## [Unreleased]
 
 ### Added
+- 運費計算功能：新增 `src/utils/shipping.js` Shipping 模組，集中處理配送方式、滿額免運、偏遠地區與當日急件附加費
+- 配送費用規則：宅配基本運費 120 元（商品小計滿 1,500 元免基本運費）、超商取貨 60 元（非基本運費，不適用免運）、偏遠地區 +200 元、當日急件 +250 元
+- `POST /api/orders` 新增選填參數 `shippingMethod`（home/cvs）、`isRemoteArea`、`isExpress`；回應新增 `shipping_fee`、`shipping_method` 欄位
+- 訂單新增 `shipping_fee`、`shipping_method` 欄位（migration）；`total_amount` 改為「商品小計 + 運費」
+- 結帳頁面新增配送方式選擇（宅配/超商取貨、偏遠地區、當日急件），並即時顯示運費與總計
+- 新增 `tests/shipping.test.js`：Shipping 模組單元測試（8 種情境）+ 建立訂單 API 運費整合測試
 - 綠界 ECPay AIO 金流串接：結帳後導向綠界付款頁面完成真實付款流程
 - 新增 `src/utils/ecpay.js` 工具模組：CheckMacValue 簽章產生/驗證、ECPay 專用 URL 編碼、QueryTradeInfo API 查詢
 - 新增 `GET /ecpay/payment/:orderId` 頁面路由：產生自動送出的 ECPay 付款表單
